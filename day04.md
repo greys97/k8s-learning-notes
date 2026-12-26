@@ -1,9 +1,9 @@
-y 4 完整学习笔记（2026-12-26 周六）
+y 4 完整学习笔记（2026-12-26 周六 · 含 Git 恢复机制补充）
 
-**主题**：阿里云 VPC / 交换机 / 路由表 / 安全组 + ECS/ACR 网络排障认知（云网络底座与权限边界验证）
-**环境**：阿里云西南1（成都）；只读子用户 `trainee-ops`（RAM 用户，虚拟 MFA）；免费资源 `lab-cd-vpc-day04`（`10.0.0.0/16`）+ `lab-vsw-a`（`10.0.0.0/24`）；未创建任何收费资源（无 ECS/NAT/EIP/SLB/ACK）。
-**目标岗位口径**：云技术支持 / 云原生运维（12–15k，成都）
-**学习节奏**：2026-12-19 起；工作日 2–2.5h，周末 3–4h，节假日 4–6h；春节 2/6–2/21 低强度；主面试窗口 2027/3/16–4/30。
+**主题**：阿里云 VPC / 交换机 / 路由表 / 安全组 + ECS/ACR 网络排障认知 + Git 本地恢复/快照机制补充  
+**环境**：阿里云西南1（成都）；只读子用户 `trainee-ops`（RAM 用户，虚拟 MFA）；免费资源 `lab-cd-vpc-day04`（`10.0.0.0/16`）+ `lab-vsw-a`（`10.0.0.0/24`）；未创建任何收费资源（无 ECS/NAT/EIP/SLB/ACK）。  
+**目标岗位口径**：云技术支持 / 云原生运维（12–15k，成都）  
+**学习节奏**：2026-12-19 起；工作日 2–2.5h，周末 3–4h，节假日 4–6h；春节 2/6–2/21 低强度；主面试窗口 2027/3/16–4/30。  
 **安全提醒**：笔记/截图含 VPC ID、交换机 ID、路由表 ID、账号信息，提交 GitHub 或公开分享前必须打码脱敏。
 
 ---
@@ -12,13 +12,14 @@ y 4 完整学习笔记（2026-12-26 周六）
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 主账号创建免费 VPC + 交换机（成都地域） | ✅ | VPC `lab-cd-vpc-day04`，`10.0.0.0/16`；交换机 `lab-vsw-a`，`10.0.0.0/24` |
-| 查看系统路由表 | ✅ | 确认系统路由条目：`10.0.0.0/24`、`100.64.0.0/10`，下一跳均为 `-` |
+| 主账号创建免费 VPC + 交换机（成都） | ✅ | `lab-cd-vpc-day04` `10.0.0.0/16`；`lab-vsw-a` `10.0.0.0/24` |
+| 查看系统路由表 | ✅ | `10.0.0.0/24`、`100.64.0.0/10`，下一跳均为 `-` |
 | 确认自定义路由为空 | ✅ | 单 VPC 无 NAT/对等连接/VPN 时正常 |
-| 只读子用户查看 VPC/交换机/路由表 | ✅ | `trainee-ops` 可查看列表与详情 |
-| 只读子用户尝试创建安全组 | ✅ 被拒 | 提示“安全组创建失败：当前操作未被授权”，规则连带失败 |
-| 复盘 Day 3 “安全组网络选不了” | ✅ | 当时缺 VPC/交换机前置资源 + 前端必填校验；现在有 VPC 后能提交，但被后端 RAM 鉴权拒绝 |
+| 只读子用户查看 VPC/交换机/路由表 | ✅ | 可查看列表与详情 |
+| 只读子用户尝试创建安全组 | ✅ 被拒 | 提示“当前操作未被授权”，规则连带失败 |
+| 复盘 Day 3 “安全组网络选不了” | ✅ | 缺前置 VPC/交换机 + 前端必填校验；有 VPC 后提交才触发后端 RAM 鉴权 |
 | 明确今日理论用途与未做 ECS 实例原因 | ✅ | 费用红线；用免费网络底座 + 本地 K8s 节点故障替代 |
+| Git 误删文件实验与机制澄清 | ✅ | `rm` 只删工作区；`pull` 不补文件；`restore .` 纯本地恢复 |
 | 收费资源 | ✅ 未创建 | 没点 ECS/NAT/EIP/SLB/ACK 下单 |
 | 整理 `day04.md` 并提交 GitHub | ⏳ 待做 | 先脱敏账号/资源 ID |
 
@@ -130,7 +131,7 @@ y 4 完整学习笔记（2026-12-26 周六）
 | `10.0.0.0/24` | `-`（空） | 系统路由条目 / 来自系统创建；描述 `Created with VSwitch(...) by system` | 交换机本地直连网段；流量在 VPC/交换机内部直达，不需要网关，所以下一跳为空 |
 | `100.64.0.0/10` | `-` | 系统路由条目 / 来自系统创建 | 阿里云系统保留/内部服务地址段，系统自动创建，不要动 |
 
-**纠正之前表述**：阿里云控制台的系统路由条目**不会写“本地”两个字**；它用 **“下一跳：`-`（空）” + “描述：Created with VSwitch…by system”** 表示本地直连。  
+**纠正表述**：阿里云控制台系统路由条目**不会写“本地”两个字**；它用 **“下一跳：`-`（空）+ 描述：Created with VSwitch…by system”** 表示本地直连。  
 **类比 Linux 路由**：
 
 ```text
@@ -206,7 +207,7 @@ VPC 10.0.0.0/16
 
 ---
 
-## 五、模块 C：ECS/ACR 网络排障与 K8s 联动
+## 五、模块 C：ECS/ACR 网络排障与云支持工单 SOP
 
 ### 1. ECS 端口不通排查表（云支持工单高频）
 
@@ -241,13 +242,7 @@ Pod 调度到 Node(ECS/虚拟机)
 | 认证/凭证 | `401 Unauthorized`、`unauthorized`、`pull access denied` | `imagePullSecrets` 是否正确、凭证是否过期、RAM/ACR 权限 |
 | 仓库策略/镜像名 | `403 Forbidden`、`manifest unknown`、`not found` | 仓库公开/私有、tag 拼写、加速源策略、账号权限 |
 
-**与 Day 2 对应**：你抓过 `connection refused`（网络拒绝）和 `403 Forbidden`（应用层权限/策略拒绝）；云上 ACR 排障也是这三层。
-
----
-
-## 六、模块 D：云支持工单排障 SOP（JD 核心）
-
-### 1. 九步模板（文字流程）
+### 3. 云支持工单排障 SOP 九步
 
 ```text
 1. 现象：谁、什么资源、什么报错、何时开始
@@ -261,7 +256,7 @@ Pod 调度到 Node(ECS/虚拟机)
 9. 沉淀：FAQ/文档更新
 ```
 
-### 2. 案例演练
+### 4. 案例演练
 
 #### 案例 A：ECS 端口不通
 
@@ -298,9 +293,174 @@ describe pod 看 Events
 
 ---
 
+## 六、模块 D：Git 核心机制补充（本次误删与恢复实验）
+
+### 1. 生活类比：本地档案柜 vs 云端总档案室
+
+- **工作区**：你桌面上的稿子，`ls` 能看到。
+- **暂存区 `.git/index`**：文件袋，`git add` 挑“这次要提交哪些改动”。
+- **本地仓库 `HEAD`**：你办公室里的档案柜，`git commit` 把快照封存进去，**纯本地、不联网**。
+- **远程仓库 `origin/main`**：GitHub 云端总档案室，只有 `git push` 才上传，`git pull/fetch` 才下载。
+- **commit 是完整快照，不是增量补丁**：最新 commit 里包含当时所有被跟踪文件（README、day01~04），不是只有“上次改过的 day04”。
+
+### 2. 为什么 `rm -f day0*` 后 `git pull` 不恢复？
+
+| 区域 | `rm` 后状态 | 与远程 `origin/main` 对比 |
+|---|---|---|
+| 工作区 | day01~04 被删，只剩 README | ❌ 不一样（本地少文件） |
+| 暂存区 index | 删除未 `git add`，仍保留旧登记 | 基本未变 |
+| 本地仓库 `HEAD` | 仍指向上次 commit，里面有 day01~04 | ✅ 和远程提交指针一致 |
+| 远程 `origin/main` | GitHub 上还有 day01~04 | 基准 |
+
+**文字流程图**：
+
+```text
+rm day0*
+→ 只改工作区，status 显示 D（deleted，未暂存）
+→ 本地 HEAD 没变，远程 origin/main 没变
+→ git pull：比较 HEAD 与 origin/main → 没有新提交 → Already up to date
+→ 不会自动拿远程/历史文件覆盖工作区
+```
+
+**结论**：`git pull` 是“拉远程新提交并合并”，不是网盘同步；本地误删已跟踪文件要用 `git restore`，不是 `pull`。
+
+### 3. `git restore .` 的恢复逻辑（重点澄清）
+
+| 问题 | 准确答案 |
+|---|---|
+| 恢复源是谁？ | 默认是**暂存区 index**；暂存区干净时等于本地最新 commit `HEAD` |
+| 跟 GitHub 有关吗？ | ❌ 无关，不联网、不访问远程 |
+| `.` 范围是什么？ | **当前目录下所有被跟踪文件**，不是“上次变更的文件” |
+| 为什么删 4 个恢复 4 个？ | 因为 `.` 覆盖全部被跟踪文件；删哪个补哪个，删 4 个补 4 个 |
+| 只删 day04 会怎样？ | `git restore .` 只补回 day04，day01~03 本来就在不动 |
+| 本地 HEAD 和 GitHub 不一致时？ | restore 恢复的是本地 HEAD，不会拿到 GitHub 新内容 |
+| untracked 文件删了能恢复吗？ | ❌ 不能，Git 里没有快照 |
+
+**文字流程图**：
+
+```text
+GitHub origin/main
+      ↑ git push / git pull（需要联网）
+本地仓库 HEAD（本地最新 commit，完整快照）
+      ↓ git restore 默认从暂存区 index（通常=HEAD）
+暂存区 index
+      ↓ git restore .
+工作区（当前目录所有被跟踪文件恢复到源版本）
+```
+
+### 4. 如果你把删除 `commit + push`，GitHub 会删吗？
+
+**会。** 但要先登记删除，再提交、再推：
+
+```text
+rm day0*（只改工作区）
+→ git add -u（把已跟踪文件的删除/修改登记进暂存区）
+→ git commit -m "chore: remove day notes"（本地生成删除提交）
+→ git push origin main（推送到 GitHub）
+→ GitHub 当前 main 最新版本里文件消失
+```
+
+历史提交仍在，能找回：
+
+```bash
+git log --oneline
+# 找删除前的 commit hash
+
+git checkout <旧commit> -- day01.md
+# 从旧提交恢复单个文件到工作区
+
+git revert <删除提交hash>
+# 生成反向提交，撤销删除，再 push
+```
+
+### 5. 本地命令 vs 联网命令对比（必背）
+
+| 命令 | 操作对象 | 是否联网 | 说明 |
+|---|---|---|---|
+| `git add` | 工作区 → 暂存区 | ❌ | 纯本地 |
+| `git commit` | 暂存区 → 本地仓库 | ❌ | **不上传 GitHub** |
+| `git push` | 本地仓库 → GitHub | ✅ | 这一步才上传 |
+| `git fetch` / `git pull` | GitHub → 本地引用/合并 | ✅ | 需要网络 |
+| `git restore .` | 暂存区/HEAD → 工作区 | ❌ | 纯本地，断网也能恢复 |
+| `git restore --source=origin/main .` | 远程跟踪分支 → 工作区 | 依赖已有 `origin/main` 引用（通常先 fetch） | 显式用远程引用 |
+| `git reset --hard origin/main` | 强制三棵树对齐远程 | 需先 fetch；危险，会丢未提交改动 | 慎用 |
+
+### 6. 带注释命令
+
+```bash
+cd ~/k8s-learning-notes
+# 进入仓库目录
+
+rm -f day01.md day02.md day03.md day04.md
+# 只删除工作区文件；不影响本地 HEAD/暂存区/远程
+
+git status
+# 看到 D day01.md...（红色 D，未暂存）
+
+git restore .
+# 用暂存区（通常=HEAD）覆盖工作区所有被跟踪文件
+# 纯本地操作，不联网；删 4 个就补 4 个
+
+git restore day04.md
+# 只恢复指定文件
+
+git restore --staged .
+# 只把暂存区恢复到 HEAD，不改工作区（撤销 git add）
+
+git restore --source=HEAD~1 day04.md
+# 用本地更早一次提交恢复指定文件（仍是本地操作）
+
+git show --stat HEAD
+# 看最近一次 commit 改了哪些文件（差异视角）
+
+git diff --name-only HEAD~1 HEAD
+# 列出最近一次提交变更的文件名
+
+git add -u
+# 把已跟踪文件的删除/修改登记进暂存区
+
+git commit -m "chore: remove notes"
+# 生成删除提交；纯本地
+
+git push origin main
+# 推送后 GitHub 当前 main 最新版文件被删
+
+git fetch origin
+git reset --hard origin/main
+# 强制本地 HEAD/暂存区/工作区与远程 main 一致
+# 会丢未提交改动，慎用；这才叫“和 GitHub 统一”
+```
+
+### 7. Git 速查表（Day 4 补充）
+
+```text
+===== 概念 =====
+commit = 完整快照，不是增量补丁
+commit 本地存；push 才上传 GitHub
+pull/fetch 需要联网；restore 纯本地不联网
+暂存区干净时，restore 默认源 = 本地 HEAD 最新 commit
+restore . 范围 = 当前目录所有被跟踪文件
+untracked 文件 rm 后 restore 救不回
+
+===== 恢复命令 =====
+git restore .                         # 工作区 → 恢复为暂存区/HEAD
+git restore 文件                      # 只恢复指定文件
+git restore --staged .                # 暂存区 → 恢复为 HEAD
+git restore --source=HEAD~1 文件      # 用更早提交恢复
+git fetch + git reset --hard origin/main  # 强制对齐远程（危险）
+git checkout <旧commit> -- 文件       # 从历史提交恢复单文件
+git revert <删除提交hash>             # 反向提交撤销删除
+
+===== 删除提交链路 =====
+rm 文件 → git add -u → git commit → git push
+# 这样 GitHub 最新版才会删；历史仍可找回
+```
+
+---
+
 ## 七、跨模块联动：Day 1–4 串成一条线
 
-### 1. 权限与网络联动表
+### 1. K8s 与云网络/权限联动表
 
 | K8s 里学过的 | 云上对应 | 联动/面试要点 |
 |---|---|---|
@@ -310,7 +470,7 @@ describe pod 看 Events
 | NetworkPolicy | 安全组（有状态） | 端口不通先查入方向规则 |
 | `imagePullSecrets` | ACR 凭证/RAM 权限 | 401/403 vs connection refused |
 | Service/Ingress | EIP/SLB/公网入口 | 入口、后端端口、健康检查 |
-| Helm/YAML/GitHub Actions | 云上 CI/CD 凭证与网络 | 私钥/AK/Token 不进 Git；Runner 权限最小化 |
+| Git 四区域/快照 | CI/CD 与配置版本 | PR/commit 留审计；误删用 restore；AK/私钥不进 Git |
 
 ### 2. 固定四问模板（后续每个云产品都按这个学）
 
@@ -353,10 +513,17 @@ vSwitch(10.0.0.0/24)：可用区子网
 ECS 端口不通：入口→安全组入方向→路由/网关→系统防火墙→进程监听
 ACR 拉镜像：网络/DNS/安全组 | 认证凭证/imagePullSecrets | 仓库策略/tag
 工单 SOP：现象→范围→身份权限→地域资源→网络链路→日志监控→根因→方案/规避→FAQ
+
+===== Git 恢复 =====
+commit 本地；push 联网；restore 纯本地不联网
+commit 是完整快照；restore . 范围=当前目录所有被跟踪文件
+rm 只删工作区；pull 远程无新提交不补文件
+restore . 默认从 index(≈HEAD) 恢复；删几个补几个
+要同步 GitHub 最新：fetch + reset --hard origin/main（危险）
 ```
 
 ```bash
-# 本地 K8s 侧复查命令（不依赖阿里云）
+# 本地 K8s 侧复查命令
 kubectl get nodes
 # 看节点是否 Ready；对应云上 ECS 实例状态
 
@@ -393,26 +560,33 @@ kubectl get events -A --sort-by=.lastTimestamp | tail -30
 | ACR 拉镜像失败三方向 | **必须脱口而出** | **高** |
 | 工单 SOP 九步 | 理解+能套用 | **高** |
 | 跨 VPC 默认隔离，需对等连接/云企业网/VPN | **必须脱口而出** | 高 |
-| 今日理论对客户“实例失败”工单的作用 | **必须能讲清** | 高 |
+| commit 本地、push 联网；commit 是完整快照 | **必须脱口而出** | 中高 |
+| `git restore .` 纯本地、默认 index/HEAD、范围全跟踪文件 | **必须脱口而出** | 中高 |
+| `rm` 只删工作区；`pull` 不补本地误删文件 | **必须脱口而出** | 中高 |
+| 删除 `add -u + commit + push` 会删 GitHub 当前版，但历史可恢复 | 理解原理+会操作 | 中高 |
 
 ### 面试高频问题
 
 1. VPC、交换机、路由表、安全组分别解决什么问题？
 2. 阿里云系统路由下一跳为 `-` 是什么含义？为什么自定义路由为空？
-3. 安全组和 K8s NetworkPolicy 有什么区别？
-4. 为什么说安全组是有状态的？允许入方向后还要额外开出方向回包吗？
-5. 生产安全组为什么不能开 `0.0.0.0/0` 全端口？SSH 怎么配更安全？
-6. ECS 端口不通，你怎么一步步查？
-7. 为什么控制台能打开安全组创建页、也能选网络，但提交仍会失败？
-8. 安全组创建页“网络选不了”和“提交未授权”分别是什么阶段的问题？
-9. K8s 拉 ACR 镜像 `connection refused` / `401` / `403` / `manifest unknown` 怎么分方向排查？
-10. 用户报“看不到 VPC/资源”，你怎么查身份、权限、地域和资源？
-11. 云支持工单你会按什么结构整理？
-12. 你没做过生产云 ECS 大规模实操，怎么说明你的排障能力？（诚实边界 + 本地 K8s 双节点 + 免费云网络/只读 RAM 验证 + 工单 SOP）
+3. 安全组和 K8s NetworkPolicy 有什么区别？为什么说安全组有状态？
+4. ECS 端口不通，你怎么一步步查？
+5. 为什么控制台能打开安全组创建页、也能选网络，但提交仍会失败？
+6. 安全组创建页“网络选不了”和“提交未授权”分别是什么阶段的问题？
+7. K8s 拉 ACR 镜像 `connection refused` / `401` / `403` / `manifest unknown` 怎么分方向排查？
+8. 用户报“看不到 VPC/资源”，你怎么查身份、权限、地域和资源？
+9. 云支持工单你会按什么结构整理？
+10. `git commit` 和 `git push` 区别？`git restore .` 需要联网吗？恢复源是谁？
+11. 为什么 `rm` 删了文件后 `git pull` 不恢复？如果 `commit + push` 会怎样？
+12. commit 是完整快照还是变化量？为什么删 4 个文件 `restore .` 恢复 4 个？
+13. 你没做过生产云 ECS 大规模实操，怎么说明你的排障能力？
 
 ### 面试口径示例
 
 > “阿里云里 VPC 是地域级私有网络，交换机是可用区子网；创建后自动生成系统路由，交换机本地网段对应的系统路由下一跳为空，表示本地直连，不是没路由；自定义路由在单 VPC 无 NAT/对等连接时为空是正常的。安全组是实例级有状态防火墙，排查端口不通先看入方向协议/端口/来源，再看路由、系统防火墙和进程监听。权限上我用只读 RAM 子用户验证过：能进安全组创建页是因为前端调 `Describe*`，真正提交时后端因缺少 `ecs:CreateSecurityGroup` 返回未授权；之前选不了网络则是缺少 VPC/交换机前置资源的前端校验。我没有在生产大规模开 ECS 控制成本，而是用本地 master+worker 双节点 K8s 模拟 Pod/节点故障，用免费 VPC/交换机/安全组和只读 RAM 练云网络与权限边界；客户报实例不通时我会按身份权限→地域→VPC/交换机/路由→安全组→系统防火墙/进程→镜像三方向排查，并按工单 SOP 输出现象、范围、根因和最小修复。”
+
+**Git 面试口径**：
+> “Git 的 commit 是完整项目快照，只写入本地 `.git`，不联网；`git push` 才上传到 GitHub。`git restore .` 默认用暂存区（干净时等于本地 HEAD）覆盖工作区当前目录所有被跟踪文件，纯本地操作，删几个补几个。本地误删文件后 `git pull` 不会恢复，因为远程和本地 HEAD 都没变；如果真要同步 GitHub 最新要用 `fetch + reset --hard origin/main`。若把删除 `add -u + commit + push`，GitHub 当前分支文件也会消失，但历史提交还在，可用 `checkout <旧commit> -- 文件` 或 `git revert` 找回。”
 
 ---
 
@@ -434,15 +608,20 @@ kubectl get events -A --sort-by=.lastTimestamp | tail -30
    → 现象 → 影响范围 → 身份权限 → 地域资源 → 网络链路 → 日志监控 → 根因 → 方案/规避 → FAQ 沉淀。
 8. **阿里云系统路由下一跳 `-` 说明什么？`100.64.0.0/10` 是什么？**  
    → `-` 表示本地直连；`100.64.0.0/10` 是阿里云系统保留/内部服务网段，系统自动创建，不要动。
+9. **`rm` 删了 day01~04 后为什么 `git pull` 不恢复？恢复用什么命令？**  
+   → `rm` 只改工作区，本地 HEAD 和远程没变，pull 无新提交可合并；用 `git restore .` 从本地暂存区/HEAD 恢复。它不联网，恢复的是完整快照中所有被跟踪文件。
+10. **commit 是完整快照还是变化量？如果 `rm + add -u + commit + push` 会怎样？**  
+    → 完整快照；删除提交推到 GitHub 后最新 main 文件消失，但历史提交仍在，可用 `git checkout <旧commit> -- 文件` 或 `git revert` 找回。
 
 ---
 
 ## 十一、待办与 Day 5 预告（实操补位）
 
 ### 今日待办
+- [ ] 确认 `~/k8s-learning-notes` 文件已恢复、`git status` 干净。
 - [ ] 将本笔记保存为 `day04.md`，**先脱敏 VPC/交换机/路由表 ID、账号 ID、身份信息**，走分支/PR 提交到 `greys97/k8s-learning-notes`。
 - [ ] 保持 `git status` 和敏感词 `grep` 自检习惯，AK/私钥/Token/账号 ID 不提交。
-- [ ] 可选：以后如需真实安全组规则观察，用主账号建一个免费安全组 + 一条 SSH 限源 IP 规则，再切 `trainee-ops` 只读查看；不建也不影响掌握。**绝不创建 ECS/NAT/EIP/SLB/ACK。**
+- [ ] 可选：以后如需真实安全组规则观察，用主账号建免费安全组 + SSH 限源 IP 规则，再切 `trainee-ops` 只读查看；**绝不创建 ECS/NAT/EIP/SLB/ACK。**
 
 ### Day 5 课表方向：把今天理论落回“实例/节点失败”实操（全免费）
 1. **本地 K8s 节点故障实操**：`kubectl cordon/drain`、停 kubelet/containerd 观察 Node NotReady、恢复；对应云上 ECS 实例异常。
@@ -451,4 +630,4 @@ kubectl get events -A --sort-by=.lastTimestamp | tail -30
 4. **CI/CD 链路断点梳理**：GitHub Actions→ACR→K8s 各段凭证/权限/网络断点。
 5. **摸鱼练习换新题**：节点 NotReady 排查顺序、安全组规则判断、工单信息补全。
 
-回我 **“Day 4 收工，开 Day 5 实操版”** 即可；若你想先只提交 `day04.md` 再开 Day 5，也可以直接把提交结果发我。
+回我 **“Day 4 收工，开 Day 5 实操版”** 即可进入下一课。
